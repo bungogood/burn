@@ -119,7 +119,7 @@ pub fn launch_convolution_forward<R: CubeRuntime, const N: usize>(
     let mut out_shape = calculate_conv_output_sizes(
         weight_shape,
         &options.stride,
-        &options.padding,
+        &options.padding_begin(),
         &options.dilation,
         shape,
     );
@@ -161,7 +161,7 @@ pub fn launch_convolution_forward<R: CubeRuntime, const N: usize>(
         },
         ConvolutionArgs {
             stride: options.stride,
-            padding: options.padding,
+            padding: options.padding_begin(),
             dilation: options.dilation,
         },
         dtypes,

@@ -79,7 +79,7 @@ pub fn conv_im2col_1x1<R: CubeRuntime, const N: usize>(
     let out_shape = calculate_conv_output_sizes(
         &weight.meta.shape()[1..dim_c],
         &options.stride,
-        &options.padding,
+        &options.padding_begin(),
         &options.dilation,
         &input.meta.shape()[1..dim_c],
     );
@@ -208,7 +208,7 @@ fn check_pointwise_strided<const N: usize>(
     }
 
     let pointwise = kernel_shape.iter().all(|size| *size == 1)
-        && options.padding.iter().all(|padding| *padding == 0)
+        && options.padding_begin().iter().all(|padding| *padding == 0)
         && options.dilation.iter().all(|dilation| *dilation == 1);
 
     match pointwise {
@@ -510,8 +510,8 @@ fn im2col<R: CubeRuntime, const N: usize>(
         for axis in 0..N {
             let stride = options.stride[axis] as isize;
             // Where this tap reads for output zero. Negative under padding.
-            let base =
-                (offsets[axis] * options.dilation[axis]) as isize - options.padding[axis] as isize;
+            let base = (offsets[axis] * options.dilation[axis]) as isize
+                - options.padding_begin()[axis] as isize;
             let extent = in_shape[axis] as isize;
 
             // The outputs whose read lands inside the image. Everything else is

@@ -22,6 +22,9 @@ where
         bias: Option<FloatTensor<Self>>,
         options: ConvOptions<1>,
     ) -> FloatTensor<Self> {
+        if options.is_asymmetric() {
+            todo!("asymmetric conv1d is not implemented for CubeCL");
+        }
         kernel::conv::conv_forward::<R, 1>(x, weight, bias, options, Default::default()).unwrap()
     }
 
@@ -31,6 +34,9 @@ where
         output_grad: FloatTensor<Self>,
         options: ConvOptions<1>,
     ) -> FloatTensor<Self> {
+        if options.is_asymmetric() {
+            todo!("asymmetric conv1d input backward is not implemented for CubeCL");
+        }
         kernel::conv::conv_data_backward(
             output_grad,
             weight,
@@ -47,6 +53,9 @@ where
         output_grad: FloatTensor<Self>,
         options: ConvOptions<1>,
     ) -> FloatTensor<Self> {
+        if options.is_asymmetric() {
+            todo!("asymmetric conv1d weight backward is not implemented for CubeCL");
+        }
         kernel::conv::conv_weight_backward::<R, 1>(
             x,
             output_grad,
@@ -63,6 +72,9 @@ where
         bias: Option<FloatTensor<Self>>,
         options: ConvOptions<2>,
     ) -> FloatTensor<Self> {
+        if options.is_asymmetric() {
+            todo!("asymmetric conv2d is not implemented for CubeCL");
+        }
         kernel::conv::conv_forward::<R, 2>(x, weight, bias, options, Default::default()).unwrap()
     }
 
@@ -72,6 +84,9 @@ where
         output_grad: FloatTensor<Self>,
         options: ConvOptions<2>,
     ) -> FloatTensor<Self> {
+        if options.is_asymmetric() {
+            todo!("asymmetric conv2d input backward is not implemented for CubeCL");
+        }
         kernel::conv::conv_data_backward(
             output_grad,
             weight,
@@ -88,6 +103,9 @@ where
         output_grad: FloatTensor<Self>,
         options: ConvOptions<2>,
     ) -> FloatTensor<Self> {
+        if options.is_asymmetric() {
+            todo!("asymmetric conv2d weight backward is not implemented for CubeCL");
+        }
         kernel::conv::conv_weight_backward::<R, 2>(
             x,
             output_grad,

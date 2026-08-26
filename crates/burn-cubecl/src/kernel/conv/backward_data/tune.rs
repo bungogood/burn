@@ -133,6 +133,7 @@ fn create_key<R: CubeRuntime, const N: usize>(
         dilation,
         groups,
     } = options.clone();
+    let padding = padding.map(|padding| padding.0);
 
     let lhs_stride_align = if out_grad.meta.strides()[dim_c] == 1 {
         stride_align(

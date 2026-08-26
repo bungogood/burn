@@ -63,7 +63,7 @@ pub(crate) fn unfold4d_using_conv2d<B: Backend>(
         x,
         weight,
         None,
-        ConvOptions::new(options.stride, options.padding, options.dilation, 1),
+        ConvOptions::new(options.stride, options.padding, options.dilation, 1).into(),
     );
 
     let [batch_size, channels_out, out_height, out_width] = unfolded.shape().dims();

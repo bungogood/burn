@@ -6,7 +6,7 @@ use crate::{Backend, Distribution, TensorData, TensorMetadata};
 use crate::{ExecutionError, Scalar, get_device_settings};
 use alloc::vec::Vec;
 use burn_std::reader::try_read_sync;
-use burn_std::{BoolDType, FloatDType, IndexingUpdateOp, IntDType, Shape, Slice};
+use burn_std::{BoolDType, FloatDType, IndexingUpdateOp, IntDType, PadMode, Shape, Slice};
 use core::ops::Range;
 
 /// Int Tensor API for basic and numeric operations, see
@@ -14,6 +14,11 @@ use core::ops::Range;
 #[cfg_attr(not(doc), doc = "`Tensor`")]
 /// for documentation on each function.
 pub trait IntTensorOps<B: Backend> {
+    /// Pads a tensor with one `(before, after)` pair per dimension.
+    fn int_pad(tensor: IntTensor<B>, padding: &[(usize, usize)], mode: PadMode) -> IntTensor<B> {
+        super::pad::int_pad::<B>(tensor, padding, mode)
+    }
+
     /// Creates a new int tensor.
     ///
     /// # Arguments

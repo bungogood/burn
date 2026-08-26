@@ -248,7 +248,7 @@ pub fn conv_direct<R: CubeRuntime, const N: usize>(
     let out_size = calculate_conv_output_sizes(
         kernel_shape,
         &options.stride,
-        &options.padding,
+        &options.padding_begin(),
         &options.dilation,
         in_shape,
     );
@@ -289,7 +289,7 @@ pub fn conv_direct<R: CubeRuntime, const N: usize>(
         conv_params.push(ConvParamLaunch::new(
             options.stride[i] as u32,
             options.dilation[i] as u32,
-            options.padding[i] as i32,
+            options.padding_begin()[i] as i32,
         ));
     }
 
@@ -312,7 +312,7 @@ pub fn conv_direct<R: CubeRuntime, const N: usize>(
             Conv2dArgsLaunch::new(conv_params, channels_per_group as u32),
             shape_out,
             shape_out_c,
-            options.padding.iter().any(|it| *it != 0),
+            options.padding_begin().iter().any(|it| *it != 0),
             dtype_to_storage_type(out_dtype),
         )
     };

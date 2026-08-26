@@ -150,7 +150,11 @@ where
     /// ```
     pub fn pad(self, padding: impl IntoPadding<D>, mode: impl Into<PadMode>) -> Self {
         let pairs = padding.into_padding();
-        match mode.into() {
+        let mode = mode.into();
+        if !self.primitive.is_qfloat() {
+            return Tensor::new(K::pad(self.primitive, &pairs, mode));
+        }
+        match mode {
             PadMode::Constant(value) => pad_constant(self, &pairs, value),
             PadMode::Reflect => pad_reflect(self, &pairs),
             PadMode::Edge => pad_edge(self, &pairs),

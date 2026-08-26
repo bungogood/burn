@@ -1,5 +1,5 @@
 use burn_backend::{Distribution, Scalar};
-use burn_std::{DType, Shape};
+use burn_std::{DType, PadMode, Shape};
 
 use crate::{Device, bridge::BasicOps, ops::BridgeTensor};
 
@@ -9,6 +9,9 @@ use crate::{Device, bridge::BasicOps, ops::BridgeTensor};
 ///
 /// This is an internal trait, use the public API provided by the [`Tensor`](crate::Tensor) struct.
 pub(crate) trait Numeric: BasicOps {
+    /// Pads a non-quantized numeric tensor through the backend contract.
+    fn pad(tensor: BridgeTensor, padding: &[(usize, usize)], mode: PadMode) -> BridgeTensor;
+
     /// Adds two tensors together.
     ///
     /// # Arguments
