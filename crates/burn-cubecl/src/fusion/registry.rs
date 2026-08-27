@@ -1,3 +1,4 @@
+use super::group_norm::{GroupNormProvider, NAME as GROUP_NORM_NAME};
 use crate::CubeRuntime;
 use burn_cubecl_fusion::optim::elemwise::{self, ElementWiseFuser, ElemwiseOptimization};
 use burn_cubecl_fusion::optim::matmul::{self, MatmulFuser, MatmulOptimization};
@@ -125,12 +126,13 @@ impl<R: CubeRuntime> OptimizationProvider<R> for NHWCRelayoutProvider {
 
 /// Names of the built-in fusion optimizations, in the order streams try them —
 /// the values [`remove`] accepts besides registered provider names.
-pub const BUILTIN_NAMES: [&str; 5] = [
+pub const BUILTIN_NAMES: [&str; 6] = [
     elemwise::NAME,
     matmul::NAME,
     reduce::NAME,
     reduce_broadcasted::NAME,
     nhwc_relayout::NAME,
+    GROUP_NORM_NAME,
 ];
 
 /// The default providers seeding a runtime's registry entry.
@@ -141,6 +143,7 @@ fn builtins<R: CubeRuntime>() -> Vec<(String, Slot)> {
         slot::<R>(ReduceProvider),
         slot::<R>(ReduceBroadcastedProvider),
         slot::<R>(NHWCRelayoutProvider),
+        slot::<R>(GroupNormProvider),
     ]
 }
 

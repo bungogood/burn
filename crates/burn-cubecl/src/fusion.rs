@@ -12,6 +12,7 @@ use burn_std::Metadata;
 use core::marker::PhantomData;
 use std::sync::Arc;
 
+mod group_norm;
 mod registry;
 pub use burn_cubecl_fusion::optim::{CubeOptimization, CubeOptimizationState, FusedOperation};
 pub use registry::{

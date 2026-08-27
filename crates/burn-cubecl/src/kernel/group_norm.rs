@@ -8,6 +8,13 @@ use crate::{
     tensor::CubeTensor,
 };
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum GroupNormEpilogue {
+    None,
+    Relu,
+    AddRelu,
+}
+
 #[cube]
 fn group_norm_offset<F: Float>(
     tensor: &Tensor<F>,
@@ -42,6 +49,7 @@ fn group_norm_kernel<F: Float>(
     input: &Tensor<F>,
     gamma: &Tensor<F>,
     beta: &Tensor<F>,
+    residual: &Tensor<F>,
     output: &mut Tensor<F>,
     num_groups: usize,
     spatial_size: usize,
@@ -50,6 +58,8 @@ fn group_norm_kernel<F: Float>(
     epsilon: InputScalar,
     #[comptime] scale: bool,
     #[comptime] shift: bool,
+    #[comptime] add_residual: bool,
+    #[comptime] relu: bool,
     #[comptime] channels_innermost: bool,
     #[comptime] dense_nchw: bool,
     #[comptime] dense_channels_innermost: bool,
@@ -133,14 +143,14 @@ fn group_norm_kernel<F: Float>(
 
     let mut index = unit;
     while index < group_size {
-        let channel_in_group = if dense_nchw && !scale && !shift {
+        let channel_in_group = if dense_nchw && !scale && !shift && !add_residual {
             usize::cast_from(u32::new(0))
         } else if channels_innermost {
             index % channels_per_group
         } else {
             index / spatial_size
         };
-        let spatial_index = if dense_nchw {
+        let spatial_index = if dense_nchw && !add_residual {
             usize::cast_from(u32::new(0))
         } else if channels_innermost {
             index / channels_per_group
@@ -186,6 +196,22 @@ fn group_norm_kernel<F: Float>(
         }
         if shift {
             value += f32::cast_from(beta[channel * beta.stride(0)]);
+        }
+        if add_residual {
+            let residual_offset = group_norm_offset(
+                residual,
+                batch,
+                channel,
+                spatial_index,
+                num_channels,
+                spatial_size,
+                false,
+                false,
+            );
+            value += f32::cast_from(residual[residual_offset]);
+        }
+        if relu && value <= f32::new(0.0_f32) {
+            value = f32::new(0.0_f32);
         }
         output[output_offset] = F::cast_from(value);
         index += cube_stride;
@@ -244,6 +270,26 @@ pub(crate) fn group_norm<R: CubeRuntime>(
     num_groups: usize,
     epsilon: f64,
 ) -> CubeTensor<R> {
+    group_norm_with_epilogue(
+        input,
+        gamma,
+        beta,
+        None,
+        num_groups,
+        epsilon,
+        GroupNormEpilogue::None,
+    )
+}
+
+pub(crate) fn group_norm_with_epilogue<R: CubeRuntime>(
+    input: CubeTensor<R>,
+    gamma: Option<CubeTensor<R>>,
+    beta: Option<CubeTensor<R>>,
+    residual: Option<CubeTensor<R>>,
+    num_groups: usize,
+    epsilon: f64,
+    epilogue: GroupNormEpilogue,
+) -> CubeTensor<R> {
     let shape = input.shape();
     let rank = shape.num_dims();
     assert!(rank >= 3, "group_norm: input rank must be at least 3");
@@ -266,6 +312,18 @@ pub(crate) fn group_norm<R: CubeRuntime>(
         assert_eq!(beta.dtype, input.dtype);
         input.assert_is_on_same_device(beta);
     }
+    match (&residual, epilogue) {
+        (Some(residual), GroupNormEpilogue::AddRelu) => {
+            assert_eq!(residual.shape(), shape);
+            assert_eq!(residual.dtype, input.dtype);
+            input.assert_is_on_same_device(residual);
+        }
+        (None, GroupNormEpilogue::None | GroupNormEpilogue::Relu) => {}
+        (Some(_), _) => panic!("group_norm: unexpected residual tensor"),
+        (None, GroupNormEpilogue::AddRelu) => {
+            panic!("group_norm: add-relu epilogue requires a residual tensor")
+        }
+    }
 
     let client = input.client.clone();
     let dtype = input.dtype;
@@ -284,6 +342,9 @@ pub(crate) fn group_norm<R: CubeRuntime>(
     let channels_innermost = input.meta.strides()[1] == 1;
     let gamma = gamma.unwrap_or_else(|| input.clone());
     let beta = beta.unwrap_or_else(|| input.clone());
+    let add_residual = matches!(epilogue, GroupNormEpilogue::AddRelu);
+    let relu = !matches!(epilogue, GroupNormEpilogue::None);
+    let residual = residual.unwrap_or_else(|| input.clone());
     let spatial_size = shape[2..].iter().product::<usize>();
     let channels_per_group = num_channels / num_groups;
 
@@ -300,10 +361,11 @@ pub(crate) fn group_norm<R: CubeRuntime>(
         &client,
         CubeCount::Static(workgroups, 1, 1),
         CubeDim::new_1d(256),
-        address_type!(input, gamma, beta, output),
+        address_type!(input, gamma, beta, residual, output),
         input.into_tensor_arg(),
         gamma.into_tensor_arg(),
         beta.into_tensor_arg(),
+        residual.into_tensor_arg(),
         output.clone().into_tensor_arg(),
         num_groups,
         spatial_size,
@@ -315,6 +377,8 @@ pub(crate) fn group_norm<R: CubeRuntime>(
         ),
         scale,
         shift,
+        add_residual,
+        relu,
         channels_innermost,
         dense_nchw,
         dense_channels_innermost,
